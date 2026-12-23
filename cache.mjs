@@ -9,6 +9,7 @@
  *   // Responses now include ETag, Cache-Control, and 304 negotiation.
  */
 import { hashBuffer } from "./lib/hash.mjs";
+import { matchesIfNoneMatch } from "./lib/etag.mjs";
 
 /**
  * Wrap a handler with automatic ETag and Cache-Control headers.
@@ -33,13 +34,26 @@ export const withCache = (handler, options = {}) => {
     // Skip if handler already set an ETag
     if (response.headers.has("etag")) return response;
 
+    // A bodiless HEAD response says nothing about what GET would send, so
+    // there is nothing to hash: add Cache-Control only.
+    if (request.method === "HEAD" && response.body === null) {
+      const headers = new Headers(response.headers);
+      if (!headers.has("cache-control")) {
+        headers.set("cache-control", cacheControl);
+      }
+      return new Response(null, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+
     const body = await response.arrayBuffer();
     const hash = hashBuffer(Buffer.from(body));
     const etag = weak ? `W/"${hash}"` : `"${hash}"`;
 
     // 304 negotiation
-    const ifNoneMatch = request.headers.get("if-none-match");
-    if (ifNoneMatch && ifNoneMatch === etag) {
+    if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
       return new Response(null, {
         status: 304,
         headers: { etag, "cache-control": cacheControl },
