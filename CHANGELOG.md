@@ -14,6 +14,7 @@ and this project will adhere to [Semantic Versioning](https://semver.org/spec/v2
 
 ### Fixed
 
+- The test suite passes on a Node linked against the system zlib (NixOS and some other Linux packages): the recorded gzip digest in `test/reproducible.test.mjs` is the output of Node's bundled zlib, so it is asserted only there, and on every Node the gzip archive must unpack to the recorded uncompressed bundle. Test-only.
 - `withCache()` no longer gives a `HEAD` response without a body the `ETag` of an empty body; it adds `Cache-Control` only.
 - `If-None-Match` in `withCache()` and `createRouter()` uses weak comparison and accepts a list or `*`, instead of requiring the exact `ETag` string. `createRouter()`'s 304 now carries `Cache-Control`.
 - `toArchive()` (`.` and `./browser`) and `toWebBundle()` throw a `TypeError` that names the problem when given a `LazyFileMap`.
