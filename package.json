@@ -34,7 +34,7 @@
   "license": "MIT",
   "description": "Content-addressed static-file archiver and in-memory HTTP router",
   "dependencies": {
-    "@johnhenry/andbox": "^0.0.2",
+    "@johnhenry/andbox": "^0.3.6",
     "es-module-lexer": "^3.0.3",
     "wbn": "^0.0.9"
   },
