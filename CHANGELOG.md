@@ -7,6 +7,19 @@ and this project will adhere to [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Changed
+
+- The `@johnhenry/andbox` dependency is `^0.3.6` (was `^0.0.2`, which in 0.x means exactly 0.0.2), so installs no longer carry a second, old copy.
+- `packfile serve` serves directory indexes: `/docs/` serves `docs/index.html`, and `/docs` redirects (301) to `/docs/`.
+
+### Fixed
+
+- `withCache()` no longer gives a `HEAD` response without a body the `ETag` of an empty body; it adds `Cache-Control` only.
+- `If-None-Match` in `withCache()` and `createRouter()` uses weak comparison and accepts a list or `*`, instead of requiring the exact `ETag` string. `createRouter()`'s 304 now carries `Cache-Control`.
+- `toArchive()` (`.` and `./browser`) and `toWebBundle()` throw a `TypeError` that names the problem when given a `LazyFileMap`.
+- CLI: `--help`/`-h` and `--version`/`-v` work; a busy or invalid port is reported as one line; `serve` answers methods other than GET and HEAD with 405 (TRACE was a 500).
+- Docs: stale statements in the README's Family and Blob Preview sections, `FORMATS.md` and the demo title.
+
 ## [0.2.2] - 2026-11-09
 
 ### Added
