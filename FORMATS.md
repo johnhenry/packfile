@@ -130,7 +130,10 @@ guarantee: deflate output from a *different* zlib (another Node major, a
 system zlib, a browser's own `CompressionStream`, or an explicit
 `compressionLevel`) may differ; the uncompressed Web Bundle
 (`compress: false`) is the byte-stable artifact across those. A digest
-recorded on macOS is checked on Linux CI (`test/reproducible.test.mjs`).
+recorded on macOS is checked on Linux CI (`test/reproducible.test.mjs`),
+where Node bundles its own zlib; on a Node linked against the system zlib
+(`process.config.variables.node_shared_zlib`, e.g. NixOS) that test checks
+that the gzip archive unpacks to the recorded uncompressed bundle instead.
 
 **Consumed by:** `lib/from-archive.mjs`'s `fromArchive(buffer, opts)`, a
 thin wrapper around the same bundle-to-`FilesMap` loop `fromWebBundle()`
