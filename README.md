@@ -77,6 +77,11 @@ npx @johnhenry/packfile serve <path-to-file> [port]
 ```
 
 This command serves the compiled file at `<path-to-file>` on the specified `[port]` (default is 3000).
+`/` serves `index.html`, a directory path such as `/docs/` serves
+`docs/index.html`, and `/docs` redirects (301) to `/docs/`.
+
+`packfile --help` (`-h`) lists the commands and `packfile --version` (`-v`)
+prints the version.
 
 `serve` and `decompress` read either packfile's own gzip-wrapped archive
 (what `compress` and `export` write) or a plain Web Bundle, such as
@@ -233,7 +238,7 @@ const entry = await files.get('index.html'); // reads from disk
 
 ### `toArchive(map, options?)`
 
-Serializes a file Map to a compressed archive buffer -- `gzip(application/webbundle)`, via the real `wbn` package. Options: `compress` (default `true`; `compressed` is accepted as an alias), `compressionLevel`. Resolves to a `Buffer`. Output is reproducible: entries are written sorted by path (not in the Map's insertion order), gzip uses level 6 unless `compressionLevel` says otherwise, and the gzip header's OS byte is always 3 (Unix), so the same files give the same bytes on macOS and Linux. Compressed bytes are only guaranteed stable for the same zlib (a different Node major or a browser's `CompressionStream` may deflate differently); `compress: false` output is stable everywhere.
+Serializes a file Map to a compressed archive buffer -- `gzip(application/webbundle)`, via the real `wbn` package. Options: `compress` (default `true`; `compressed` is accepted as an alias), `compressionLevel`. The Map's values must be entries, not promises of them: a `LazyFileMap` is rejected with a `TypeError` (use `fromDirectory()`, or await each entry into a `Map` first). Resolves to a `Buffer`. Output is reproducible: entries are written sorted by path (not in the Map's insertion order), gzip uses level 6 unless `compressionLevel` says otherwise, and the gzip header's OS byte is always 3 (Unix), so the same files give the same bytes on macOS and Linux. Compressed bytes are only guaranteed stable for the same zlib (a different Node major or a browser's `CompressionStream` may deflate differently); `compress: false` output is stable everywhere.
 
 ```js
 const buffer = await toArchive(files);
@@ -274,7 +279,7 @@ const files = await fromArchive(buffer);
 
 ### `createRouter(files, options?)`
 
-Returns a `(Request) => Promise<Response>` handler that serves files. Auto-sets `Content-Type`, `Cache-Control`, and `ETag` headers. Works with both `Map` and `LazyFileMap`.
+Returns a `(Request) => Promise<Response>` handler that serves files. Auto-sets `Content-Type`, `Cache-Control`, and `ETag` headers, and answers a matching `If-None-Match` (weak comparison; a list or `*` works) with `304`. Works with both `Map` and `LazyFileMap`.
 
 **Options:**
 
@@ -326,7 +331,7 @@ const cachedHandler = withCache(myHandler, {
 });
 ```
 
-Uses SHA-256 hashing (same as file ETags) for consistent cache keys.
+Uses SHA-256 hashing (same as file ETags) for consistent cache keys. `If-None-Match` is compared weakly and may be a list or `*`. A `HEAD` response with no body gets `Cache-Control` but no `ETag` (there is nothing to hash).
 
 ## Browser Usage
 
@@ -413,7 +418,7 @@ function createBlobPreview(
     rootPath?: string; // default: "index.html"
     strict?: boolean;  // throw instead of warning on an unresolved reference
     onUnresolvedReference?: (info: {
-      reason: "missing" | "cycle";
+      reason: "missing" | "cycle" | "unparseable";
       targetPath: string;
       fromPath: string;
     }) => void; // called instead of the default console.warn
@@ -448,15 +453,16 @@ for free:
   pointing at something wrong.
 - **Not solved, and not attempted**: absolute-path references
   *constructed at runtime* (e.g. `fetch('/api/data')` inside a script —
-  JS source is never rewritten by this module), `pushState`-based
+  only JS module specifiers are rewritten, see below), `pushState`-based
   client-side routing (there is no real origin for the router to reason
   about), and Service-Worker registration from within the served content
   (a `blob:` document has no meaningful scope to register one against).
   These are fundamental limitations of `blob:` URLs themselves, not
-  implementation gaps — a real Service-Worker-based hosting mode
-  ("Approach A" in the design this was compared against) is deferred and
-  tracked as [`andbox#14`](https://github.com/johnhenry/andbox/issues/14)
-  for anyone who needs real isolation or full HTTP-shaped semantics.
+  implementation gaps. A Service-Worker-based hosting mode ("Approach A"
+  in the design this was compared against) is not part of packfile; see
+  `@johnhenry/andbox`'s `createSandbox({ mode: 'service-worker' })`
+  ([`andbox#14`](https://github.com/johnhenry/andbox/issues/14)) if you
+  need HTTP-shaped semantics.
 - Inline `<script>`/`<style>` block *contents* are left untouched (only
   attribute references and standalone `.css`/`.js` files are rewritten).
 - **Module cycles cannot fully load.** A blob's bytes are immutable, so the
@@ -639,14 +645,13 @@ another's router.
   fileable's `<Dir encode="wbn">` renders a subtree to a
   `gzip(application/webbundle)` archive, via the same `wbn` package packfile
   itself depends on directly (a real dependency on `wbn`, **not** on
-  `@johnhenry/packfile` -- fileable produces byte-for-byte the same archive
-  format without needing this package as an intermediate, and isn't even
-  published to npm). The resulting `.wbn` file is directly readable by this
+  `@johnhenry/packfile` -- fileable produces the same archive format without
+  needing this package as an intermediate). The resulting `.wbn` file is directly readable by this
   package's own `fromArchive()` (back into a flat path -> content map) and
   servable via `createRouter()`/`createWebBundleRouter()` -- no unpacking to
-  disk needed. File names containing `#`, `?` or `%` don't survive that
-  trip yet (johnhenry/fileable#20), and an empty `<Dir>` isn't kept (a Web
-  Bundle has no directory entries).
+  disk needed. File names containing `#`, `?` or `%` survive that trip
+  since fileable 0.2.0 (johnhenry/fileable#20); an empty `<Dir>` isn't kept
+  (a Web Bundle has no directory entries).
 - **[`@johnhenry/servable`](https://github.com/johnhenry/servable)** --
   `createRouter()` already returns a `(Request | path, ctx?) => Response`
   handler (it even aliases itself as `.fetch`), the exact shape servable's
@@ -678,13 +683,12 @@ another's router.
   devDependency) checks these paths, and this repo's
   `test/sitefile-fixture.test.mjs` reads a bundle made by the published
   sitefile 0.0.0, with `fromWebBundle()` and, gzipped, with `fromArchive()`.
-  Known gaps: a `Request` for a non-ASCII path 404s in `createRouter()`, so
-  pass the path as a string (#20). Since sitefile 0.0.1
+  Since sitefile 0.0.1
   (johnhenry/sitefile#144), each response in its bundles carries its HEADER
   values and exact-path REDIRECTs are 3xx responses with `location`, which
   `createWebBundleRouter()` serves (`createRouter()` serves a files map, so
   not these); splats, `200` rewrites and `404` rules stay in `/_redirects`.
-  sitefile can't yet import a `toArchive()` archive with `AS tree`
+  Since sitefile 0.0.4, `AS tree` imports a `toArchive()` archive
   (johnhenry/sitefile#141).
 
 ## Internal formats

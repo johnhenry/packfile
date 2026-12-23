@@ -35,14 +35,9 @@ export type CreateBlobPreviewOptions = {
  *
  * This is a duplicate of `@johnhenry/andbox`'s own `VirtualModuleRegistry`
  * interface (from `createVirtualModuleRegistry()`, which `createBlobPreview`
- * uses internally for JS specifier resolution), not an import of it: as of
- * this writing `@johnhenry/andbox`'s `package.json` has no `types`
- * condition of its own (the same class of bug this file's sibling
- * `browser.d.ts` fixes for this package -- see packfile issue #5), so
- * `import("@johnhenry/andbox").VirtualModuleRegistry` does not resolve for
- * a consumer of *this* package under `moduleResolution: "nodenext"`/
- * `"bundler"`. Duplicated here deliberately so this package's own types
- * stay resolvable regardless of that separate, upstream issue; keep this
+ * uses internally for JS specifier resolution), not an import of it: it was
+ * written when `@johnhenry/andbox` had no `types` condition of its own, and
+ * keeps this package's types independent of andbox's. Keep this
  * in sync with `@johnhenry/andbox`'s `src/index.d.ts` if it changes.
  */
 export interface VirtualModuleRegistry {

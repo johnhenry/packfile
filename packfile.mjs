@@ -7,6 +7,7 @@ import { fromDirectory } from "./lib/from-directory.mjs";
 import { toArchive } from "./lib/to-archive.mjs";
 import { fromArchive } from "./lib/from-archive.mjs";
 import { createRouter } from "./lib/create-router.mjs";
+import { decodeRequestPath } from "./lib/path-safety.mjs";
 import { decompileDirectory } from "./compat.mjs";
 
 function log(level, message) {
@@ -18,10 +19,54 @@ function log(level, message) {
 // `EXPORT … AS wbn`) write a plain Web Bundle. `serve` and `decompress` read
 // either: fromArchive()'s default `compressed: "auto"` checks the gzip magic.
 
+const USAGE = `Usage: packfile <command>
+
+  export <build-directory> <output.wbn>
+  compress <path-to-folder> <path-to-file> [compression-level]
+  decompress <path-to-file> <path-to-folder>
+  serve <path-to-file> [port]
+
+  -h, --help     Show this help
+  -v, --version  Show the version`;
+
+// The router, plus directory indexes: `/docs/` serves `docs/index.html`, and
+// `/docs` redirects there so that the page's relative links resolve.
+const serveFiles = (files) => {
+  const router = createRouter(files, { alias: { "/": "index.html" } });
+  return async (request) => {
+    const response = await router(request);
+    if (response.status !== 404) return response;
+    const url = new URL(request.url);
+    const { path, reason } = decodeRequestPath(url.pathname);
+    if (reason) return response;
+    const name = path.slice(1);
+    if (name.endsWith("/")) {
+      if (!files.has(`${name}index.html`)) return response;
+      return router(new Request(new URL(`${url.pathname}index.html`, url), request));
+    }
+    if (!files.has(`${name}/index.html`)) return response;
+    return new Response(null, {
+      status: 301,
+      headers: { Location: `${url.pathname}/${url.search}` },
+    });
+  };
+};
+
 const [, , command, ...args] = process.argv;
 
 try {
   switch (command) {
+    case "--help":
+    case "-h": {
+      console.log(USAGE);
+      break;
+    }
+    case "--version":
+    case "-v": {
+      const pkg = await readFile(new URL("./package.json", import.meta.url), "utf8");
+      console.log(JSON.parse(pkg).version);
+      break;
+    }
     case "export": {
       if (args.length !== 2) throw new Error("Usage: packfile export <build-directory> <output.wbn>");
       const result = await exportDirectory(args[0], args[1]);
@@ -60,14 +105,23 @@ try {
       if (args.length < 1 || args.length > 2) {
         throw new Error("Usage: packfile serve <path-to-file> [port]");
       }
-      const port = args[1] ? parseInt(args[1]) : 3000;
+      const port = args[1] ? Number(args[1]) : 3000;
+      if ((args[1] && !/^\d+$/.test(args[1])) || port > 65535) {
+        throw new Error(`Port must be a number between 0 and 65535, got "${args[1]}"`);
+      }
       log("info", `Starting server for file ${args[0]} on port ${port}`);
       const archiveData = await readFile(args[0]);
       const files = await fromArchive(archiveData); // compressed: "auto"
-      const router = createRouter(files, { alias: { "/": "index.html" } });
+      const router = serveFiles(files);
 
       const server = createServer(async (req, res) => {
         try {
+          // Checked before `new Request()`, which throws for TRACE.
+          if (req.method !== "GET" && req.method !== "HEAD") {
+            res.writeHead(405, { Allow: "GET, HEAD" });
+            res.end("Method Not Allowed");
+            return;
+          }
           const url = new URL(req.url, `http://localhost:${port}`);
           const request = new Request(url, { method: req.method, headers: req.headers });
           const response = await router(request);
@@ -83,6 +137,14 @@ try {
           res.writeHead(500);
           res.end("Internal Server Error");
         }
+      });
+
+      server.on("error", (error) => {
+        log(
+          "error",
+          error.code === "EADDRINUSE" ? `Port ${port} is already in use` : error.message,
+        );
+        process.exit(1);
       });
 
       server.listen(port, () => {

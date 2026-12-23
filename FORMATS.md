@@ -32,8 +32,8 @@ interface FilesMap {
 ```
 
 Keys are POSIX-style relative paths (e.g. `"assets/logo.png"`, forward
-slashes, no leading `/`, produced by Node's `path.relative()` on POSIX --
-not verified to be forward-slash-normalized on Windows).
+slashes, no leading `/`; `fromDirectory()` and `fromDirectoryLazy()` convert
+the platform separator from Node's `path.relative()` to `/`).
 
 There are **two** concrete implementations of `FilesMap`, both accepted
 interchangeably by `createRouter` via duck-typing (`if (entry &&
@@ -61,7 +61,8 @@ stated in the README, not just inferred.
 
 **Consumed by:** `toArchive()` (iterates a `Map` -- note `toArchive` only
 accepts a `Map`, not the `FilesMap` interface in general, so a `LazyFileMap`
-cannot be archived directly without first materializing it into a `Map`),
+cannot be archived directly without first materializing it into a `Map`; the
+archive writers throw a `TypeError` for it),
 `createRouter()` (reads via `has()`/`get()` at request time), and
 `compat.mjs`'s `decompileDirectory()` (writes each entry's `data` to disk).
 
@@ -319,7 +320,8 @@ internal shape and becomes a standard Web/Fetch API `Response` object.
 `entry.data` directly (the same `Uint8Array` held in the `FileEntry`, not a
 copy) -- except for `HEAD` requests (body `null`, headers only) and a
 304 short-circuit when the incoming `If-None-Match` header matches the
-computed ETag exactly (body `null` again).
+computed ETag (`lib/etag.mjs`: weak comparison, list or `*`; body `null`
+again, with `ETag` and `Cache-Control`).
 
 **Produced by:** only `lib/response.mjs`. **Consumed by:**
 `lib/create-router.mjs`'s request handler, which is the only caller.
