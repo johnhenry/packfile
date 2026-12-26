@@ -5,11 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once it reaches 1.0.0.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-26
 
 ### Changed
 
-- The `@johnhenry/andbox` dependency is `^0.3.6` (was `^0.0.2`, which in 0.x means exactly 0.0.2), so installs no longer carry a second, old copy.
+- The `@johnhenry/andbox` dependency is `^0.4.0` (was `^0.0.2`, which in 0.x means exactly 0.0.2), so installs no longer carry a second, old copy.
 - `packfile serve` serves directory indexes: `/docs/` serves `docs/index.html`, and `/docs` redirects (301) to `/docs/`.
 
 ### Fixed
@@ -20,6 +20,18 @@ and this project will adhere to [Semantic Versioning](https://semver.org/spec/v2
 - `toArchive()` (`.` and `./browser`) and `toWebBundle()` throw a `TypeError` that names the problem when given a `LazyFileMap`.
 - CLI: `--help`/`-h` and `--version`/`-v` work; a busy or invalid port is reported as one line; `serve` answers methods other than GET and HEAD with 405 (TRACE was a 500).
 - Docs: stale statements in the README's Family and Blob Preview sections, `FORMATS.md` and the demo title.
+
+### Upgrading
+
+- `^0.2.x` doesn't reach `0.3.0`; change the range.
+- `toArchive()` and `toWebBundle()` reject a `LazyFileMap`. Use
+  `fromDirectory()`, or await each entry into a `Map` first.
+- `withCache()` sends no `ETag` for a `HEAD` response without a body. Let the
+  handler answer `HEAD` with the `GET` body's own `ETag` if clients need it.
+- `packfile serve`: `/docs` now redirects to `/docs/` where it was a 404, and
+  methods other than GET and HEAD get 405.
+- If your own code imports `@johnhenry/andbox` without listing it as a
+  dependency, it now gets 0.4 instead of 0.0.2. List the version you need.
 
 ## [0.2.2] - 2026-11-09
 
