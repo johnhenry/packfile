@@ -57,6 +57,14 @@ jobs:
             echo "::notice title=Already published::$PKG_NAME@$PKG_VERSION is already on npm; nothing to do."
             exit 0
           fi
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            # No NPM_TOKEN: npm trusted publishing (OIDC). setup-node's .npmrc
+            # would send its placeholder as a token, so use a clean config.
+            unset NODE_AUTH_TOKEN
+            NPM_CONFIG_USERCONFIG=$(mktemp)
+            echo "registry=https://registry.npmjs.org/" > "$NPM_CONFIG_USERCONFIG"
+            export NPM_CONFIG_USERCONFIG
+          fi
           npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

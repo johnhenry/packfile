@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/packfile",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "main": "index.mjs",
   "types": "./types.d.ts",
@@ -34,7 +34,7 @@
   "license": "MIT",
   "description": "Content-addressed static-file archiver and in-memory HTTP router",
   "dependencies": {
-    "@johnhenry/andbox": "^0.3.6",
+    "@johnhenry/andbox": "^0.4.0",
     "es-module-lexer": "^3.0.3",
     "wbn": "^0.0.9"
   },
